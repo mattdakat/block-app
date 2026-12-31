@@ -28,7 +28,9 @@ const COLORS=['#ff5470','#ffd93d','#4cd97b','#5b7cff'];
 const NAMES=['red','yellow','green','blue'];
 const DIRS=['up','right','down','left'];
 const VEC={up:[0,-1],right:[1,0],down:[0,1],left:[-1,0]};
-const SHIFT_EVERY=12,SHIFT_START=1e9;
+const SHIFT_EVERY=12,SHIFT_START=1e9,RAINBOW=4,RAINBOW_CHANCE=1/14,SMART=0.3;
+// Help is strongest early (where new players get stuck) and fades out, so long runs still end.
+const smartP=()=>Math.max(0,.5-swipes/300),rainbowP=()=>Math.max(1/40,1/12-swipes/2400);
 const store={get(k,d){try{const v=localStorage.getItem('walls_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem('walls_'+k,JSON.stringify(v))}catch(e){}}};
 
@@ -62,7 +64,7 @@ function lineIdx(dir,k){const r=[];for(let i=0;i<N;i++){let x,y;
 function push(gr,dir,wl){
  const out=new Array(N*N).fill(null),popped=[];const wc=wl[dir];
  for(let k=0;k<N;k++){const idx=lineIdx(dir,k),items=idx.map(i=>gr[i]).filter(Boolean);
-  let j=0;while(j<items.length&&items[j].c===wc){popped.push({b:items[j],k});j++}
+  let j=0;while(j<items.length&&(items[j].c===wc||items[j].c===RAINBOW)){popped.push({b:items[j],k});j++}
   items.slice(j).forEach((b,n)=>{out[idx[n]]=b})}
  const moved=popped.length>0||out.some((b,i)=>b!==gr[i]);
  return{out,popped,moved};
@@ -70,7 +72,16 @@ function push(gr,dir,wl){
 const canMove=(gr,wl)=>DIRS.some(d=>push(gr,d,wl).moved);
 function spawnCount(){return 2}
 function shiftIn(){if(swipes<SHIFT_START-3)return -1;const s=swipes<SHIFT_START?SHIFT_START-swipes:(SHIFT_EVERY-((swipes-SHIFT_START)%SHIFT_EVERY))%SHIFT_EVERY;return s}
-function nextColor(){const c=queue.shift();queue.push(rnd(4));return c}
+function rollColor(){return Math.random()<rainbowP()?RAINBOW:rnd(4)}
+function nextColor(){const c=queue.shift();queue.push(rollColor());return c}
+function wallOf(c){for(const d of DIRS)if(walls[d]===c)return d}
+function pathCells(x,y,d){const [dx,dy]=VEC[d],r=[];let cx=x+dx,cy=y+dy;while(cx>=0&&cy>=0&&cx<N&&cy<N){r.push(cy*N+cx);cx+=dx;cy+=dy}return r}
+// Smarter spawns: prefer spots with a clear path to the block's own wall,
+// and avoid spots that would plug another block's path home.
+function spotScore(i,c){const x=i%N,y=(i/N)|0;let sc=0;
+ if(c!==RAINBOW){const p=pathCells(x,y,wallOf(c));sc+=p.every(j=>!grid[j]||grid[j].c===c||grid[j].c===RAINBOW)?3:-1}
+ for(const b of grid){if(!b||b.c===RAINBOW||b.c===c)continue;if(pathCells(b.x,b.y,wallOf(b.c)).includes(i))sc-=2}
+ return sc}
 
 /* ---------- game flow ---------- */
 function newGame(){
@@ -83,8 +94,10 @@ function newGame(){
 function spawnOne(instant){
  const empty=[];for(let i=0;i<N*N;i++)if(!grid[i])empty.push(i);
  if(!empty.length)return false;
- const i=empty[rnd(empty.length)],x=i%N,y=(i/N)|0;
- grid[i]={id:++uid,x,y,c:nextColor(),px:x,py:y,s:instant?1:0};return true;
+ const c=nextColor();let i=empty[rnd(empty.length)];
+ if(Math.random()<smartP()){const sc=empty.map(j=>spotScore(j,c)),mx=Math.max(...sc),top=empty.filter((j,k)=>sc[k]>=mx-1);i=top[rnd(top.length)]}
+ const x=i%N,y=(i/N)|0;
+ grid[i]={id:++uid,x,y,c,px:x,py:y,s:instant?1:0};return true;
 }
 function move(dir){
  if(state!=='play'||busy)return;
@@ -118,7 +131,7 @@ function afterMove(){
  busy=false;
 }
 function burst(b){dying.push({x:b.x,y:b.y,c:b.c,t:0});
- for(let i=0;i<8;i++){const a=Math.random()*6.283,s=1.5+Math.random()*3.5;parts.push({x:b.x+.5,y:b.y+.5,vx:Math.cos(a)*s,vy:Math.sin(a)*s,c:COLORS[b.c],life:1})}}
+ for(let i=0;i<8;i++){const a=Math.random()*6.283,s=1.5+Math.random()*3.5;parts.push({x:b.x+.5,y:b.y+.5,vx:Math.cos(a)*s,vy:Math.sin(a)*s,c:COLORS[b.c===RAINBOW?rnd(4):b.c],life:1})}}
 function gameOver(){state='over';busy=false;if(score>best){best=score;store.set('best',best)}sfx.over();buzz(60)}
 function revive(){
  reviveUsed=true;const filled=grid.map((b,i)=>b?i:-1).filter(i=>i>=0);shuffle(filled);
@@ -160,11 +173,17 @@ function symbol(i,cx,cy,r){g.beginPath();
  else if(i===2)g.rect(cx-r*.72,cy-r*.72,r*1.44,r*1.44);
  else{g.moveTo(cx,cy-r);g.lineTo(cx+r,cy);g.lineTo(cx,cy+r);g.lineTo(cx-r,cy);g.closePath()}
  g.fill()}
-function block(x,y,s,c,alpha){const col=COLORS[c],r=s*.2;g.save();g.globalAlpha=alpha;
+function block(x,y,s,c,alpha){if(c===RAINBOW)return rainbow(x,y,s,alpha);const col=COLORS[c],r=s*.2;g.save();g.globalAlpha=alpha;
  g.fillStyle=shade(col,-.35);rr(x,y+s*.06,s,s*.94,r);g.fill();
  g.fillStyle=col;rr(x,y,s,s*.9,r);g.fill();
  g.fillStyle='rgba(255,255,255,.25)';rr(x+s*.1,y+s*.07,s*.8,s*.18,s*.09);g.fill();
  g.fillStyle='rgba(0,0,0,.24)';symbol(c,x+s/2,y+s*.46,s*.2);g.restore()}
+function rainbow(x,y,s,alpha){const r=s*.2;g.save();g.globalAlpha=alpha;
+ g.fillStyle='#55507a';rr(x,y+s*.06,s,s*.94,r);g.fill();
+ const gr=g.createLinearGradient(x,y,x+s,y+s*.9);COLORS.forEach((c,i)=>gr.addColorStop(i/3,c));g.fillStyle=gr;rr(x,y,s,s*.9,r);g.fill();
+ g.fillStyle='rgba(255,255,255,.3)';rr(x+s*.1,y+s*.07,s*.8,s*.18,s*.09);g.fill();
+ g.fillStyle='#fff';g.beginPath();const cx=x+s/2,cy=y+s*.46,R=s*.22;for(let k=0;k<10;k++){const a=-1.5708+k*.6283,rr2=k%2?R*.45:R;g.lineTo(cx+Math.cos(a)*rr2,cy+Math.sin(a)*rr2)}g.closePath();g.fill();
+ g.restore()}
 function button(x,y,w,h,label,fn,primary){g.fillStyle=primary?'#ffd93d':'rgba(255,255,255,.1)';rr(x,y,w,h,h/2.6);g.fill();
  g.fillStyle=primary?'#1a1530':'#e8e9ff';g.font=`700 ${Math.round(Math.min(15,h*.36))}px ${FONT}`;g.textAlign='center';g.textBaseline='middle';
  g.fillText(label,x+w/2,y+h/2+1);btns.push({x,y,w,h,fn})}
@@ -238,7 +257,7 @@ function drawHelp(){const p=panel(Math.min(H-40,410)),x=p.x+22;let y=p.y+38;
  const rows=[
   ['Swipe','Every block slides toward that wall.'],
   ['Send them home','A block that hits the wall of its own color pops. The blocks behind it keep sliding, and pop too if they match.'],
-  ['Watch out','Wrong-colored blocks pile up and plug the way.'],
+  ['Watch out','Wrong-colored blocks pile up and plug the way. Rainbow blocks pop on any wall.'],
   ['Streak','Pop something every swipe to raise your multiplier. Clear the whole board for a bonus.'],
   ['New blocks','2 new blocks appear after every swipe. The game ends when no swipe can move anything.']];
  g.font=`500 13px ${FONT}`;
