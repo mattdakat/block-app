@@ -28,7 +28,7 @@ const COLORS=['#ff5470','#ffd93d','#4cd97b','#5b7cff'];
 const NAMES=['red','yellow','green','blue'];
 const DIRS=['up','right','down','left'];
 const VEC={up:[0,-1],right:[1,0],down:[0,1],left:[-1,0]};
-const SHIFT_EVERY=12,SHIFT_START=24;
+const SHIFT_EVERY=12,SHIFT_START=1e9;
 const store={get(k,d){try{const v=localStorage.getItem('walls_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem('walls_'+k,JSON.stringify(v))}catch(e){}}};
 
@@ -68,7 +68,7 @@ function push(gr,dir,wl){
  return{out,popped,moved};
 }
 const canMove=(gr,wl)=>DIRS.some(d=>push(gr,d,wl).moved);
-function spawnCount(){return swipes<10?1:swipes<45?2:swipes<120?(swipes%3===0?3:2):(swipes%2?3:2)}
+function spawnCount(){return swipes<15?1:swipes<90?2:swipes<200?(swipes%4===0?3:2):(swipes%3===0?3:2)}
 function shiftIn(){if(swipes<SHIFT_START-3)return -1;const s=swipes<SHIFT_START?SHIFT_START-swipes:(SHIFT_EVERY-((swipes-SHIFT_START)%SHIFT_EVERY))%SHIFT_EVERY;return s}
 function nextColor(){const c=queue.shift();queue.push(rnd(4));return c}
 
@@ -240,7 +240,7 @@ function drawHelp(){const p=panel(Math.min(H-40,410)),x=p.x+22;let y=p.y+38;
   ['Send them home','A block that hits the wall of its own color pops. The blocks behind it keep sliding, and pop too if they match.'],
   ['Watch out','Wrong-colored blocks pile up and plug the way.'],
   ['Streak','Pop something every swipe to raise your multiplier. Clear the whole board for a bonus.'],
-  ['Later','The walls shift colors. The game ends when no swipe can move anything.']];
+  ['Speeding up','More new blocks appear as you go. The game ends when no swipe can move anything.']];
  g.font=`500 13px ${FONT}`;
  for(const [h,body] of rows){text(h,x,y,13,'#ffd93d',800,'left');y+=18;let line='';
   for(const w of body.split(' ')){const tl=line?line+' '+w:w;if(g.measureText(tl).width>p.w-44){text(line,x,y,13,'rgba(255,255,255,.78)',500,'left');y+=17;line=w}else line=tl}
