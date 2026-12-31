@@ -1,11 +1,12 @@
 # Block App
 
-## Color Walls (current game)
-Swipe to push every block toward a wall. A block that hits the wall of its own color pops; wrong-colored blocks pile up. Keep a streak going; 2 new blocks appear after every swipe.
+## Block Rogue (current game)
+Block-placing roguelike. Drag pieces onto an 8×8 board and clear rows/columns to hit each level's target before you run out of pieces. Every 5 lines, pick an upgrade that lasts the whole run. Each floor has a twist, and ends with a boss that bends the rules. Beat 5 floors to clear the tower, then keep climbing in endless mode.
 
 Play: https://mattdakat.github.io/block-app/
 
 **Install on iPhone:** open the link in Safari, tap Share, then "Add to Home Screen".
 
-## Chroma Shift (earlier prototype)
-https://mattdakat.github.io/block-app/chroma/
+## Earlier prototypes
+- Color Walls: https://mattdakat.github.io/block-app/walls/
+- Chroma Shift: https://mattdakat.github.io/block-app/chroma/
