@@ -7,6 +7,10 @@ Play: https://mattdakat.github.io/block-app/
 
 **Install on iPhone:** open the link in Safari, tap Share, then "Add to Home Screen".
 
+## Spire Hop (new)
+Crossy Road–style hopper on a wrap-around spire: tap to hop down, swipe to step around, dodge boulders, ride logs, skip crevices, and outrun the avalanche through 5 biomes.
+https://mattdakat.github.io/block-app/descent/
+
 ## Earlier prototypes
 - Color Walls: https://mattdakat.github.io/block-app/walls/
 - Chroma Shift: https://mattdakat.github.io/block-app/chroma/
